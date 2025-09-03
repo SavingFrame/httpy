@@ -42,12 +42,12 @@ func newRequest() *Request {
 	}
 }
 
-func parseRequestLine(request string) (*RequestLine, int, error) {
-	endOfLine := strings.Index(request, crlf)
+func parseRequestLine(data string) (*RequestLine, int, error) {
+	endOfLine := strings.Index(data, crlf)
 	if endOfLine == -1 {
 		return nil, 0, nil
 	}
-	requestLine := request[:endOfLine]
+	requestLine := data[:endOfLine]
 	parts := strings.Split(requestLine, " ")
 	partsLen := len(parts)
 	if partsLen != 3 {
@@ -67,7 +67,7 @@ func parseRequestLine(request string) (*RequestLine, int, error) {
 		Method:        method,
 		RequestTarget: target,
 		HttpVersion:   version,
-	}, len(request), nil
+	}, endOfLine + len(crlf), nil
 }
 
 func extendBuffer(b []byte, readed int) []byte {
@@ -76,15 +76,6 @@ func extendBuffer(b []byte, readed int) []byte {
 		newBuffer := make([]byte, newSize)
 		copy(newBuffer, b)
 		b = newBuffer
-	}
-	return b
-}
-
-func shiftBuffer(b []byte, parsedBytes, readed int) []byte {
-	if parsedBytes != 0 {
-		newB := make([]byte, len(b))
-		copy(newB, b[parsedBytes:readed])
-		b = newB
 	}
 	return b
 }
@@ -143,18 +134,18 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 }
 
 func (r *Request) parse(data []byte) (int, error) {
-	totalBytesPrased := 0
+	totalBytesParsed := 0
 	var n int
 	var err error
 	for r.State != RequestDone {
-		n, err = r.parseSingle(data[totalBytesPrased:])
+		n, err = r.parseSingle(data[totalBytesParsed:])
 		if n == 0 {
 			break
 		}
 		if err != nil {
 			return 0, err
 		}
-		totalBytesPrased += n
+		totalBytesParsed += n
 	}
-	return totalBytesPrased, err
+	return totalBytesParsed, err
 }
