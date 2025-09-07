@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -20,13 +21,15 @@ const (
 const (
 	RequestInitialized    RequestState = 0
 	RequestParsingHeaders RequestState = 1
-	RequestDone           RequestState = 2
+	RequestParsingBody    RequestState = 2
+	RequestDone           RequestState = 3
 )
 
 type Request struct {
 	RequestLine RequestLine
 	State       RequestState
 	Headers     headers.Headers
+	Body        []byte
 }
 
 type RequestLine struct {
@@ -110,6 +113,18 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 	return r, nil
 }
 
+func (r *Request) getContentLength() int {
+	contentLength := r.Headers.Get("content-length")
+	if contentLength == "" {
+		return 0
+	}
+	cl, err := strconv.Atoi(contentLength)
+	if err != nil {
+		return 0
+	}
+	return cl
+}
+
 func (r *Request) parseSingle(data []byte) (int, error) {
 	var parsedBytes int
 	var err error
@@ -125,8 +140,24 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 		var done bool
 		parsedBytes, done, err = r.Headers.Parse(data)
 		if done {
+			cl := r.getContentLength()
+			if cl > 0 {
+				r.State = RequestParsingBody
+			} else {
+				r.State = RequestDone
+			}
+		}
+	case RequestParsingBody:
+		fmt.Printf("data in the parsing body %s (%v)\n", data, data)
+		cl := r.getContentLength()
+		if cl == 0 {
 			r.State = RequestDone
 		}
+		if r.Body == nil {
+			r.Body = make([]byte, cl)
+		}
+		r.Body = append(r.Body, data...)
+		r.State = RequestDone
 	default:
 		return -1, fmt.Errorf("request with this status can't be parsed")
 	}

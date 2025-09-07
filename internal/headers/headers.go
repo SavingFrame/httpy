@@ -12,6 +12,19 @@ var crlf = []byte("\r\n")
 
 const allowedSpecial = "!#$%&'*+-.^_`|~"
 
+func (h Headers) Get(key string) string {
+	return h[strings.ToLower(key)]
+}
+
+func (h Headers) Set(key, value string) string {
+	existingVal, exists := h[key]
+	if exists {
+		value = existingVal + ", " + value
+	}
+	h[key] = value
+	return value
+}
+
 func NewHeaders() Headers {
 	return Headers{}
 }
@@ -56,10 +69,6 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	}
 
 	value = strings.TrimSpace(value)
-	existingVal, exists := h[key]
-	if exists {
-		value = existingVal + ", " + value
-	}
-	h[key] = value
+	h.Set(key, value)
 	return clrfIdx + len(crlf), false, nil
 }
