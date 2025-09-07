@@ -143,23 +143,29 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 			cl := r.getContentLength()
 			if cl > 0 {
 				r.State = RequestParsingBody
+				// We want to skeep \r\n
+				parsedBytes += 2
 			} else {
 				r.State = RequestDone
+				// We want to skeep \r\n
+				parsedBytes += 2
 			}
 		}
 	case RequestParsingBody:
-		fmt.Printf("data in the parsing body %s (%v)\n", data, data)
 		cl := r.getContentLength()
 		if cl == 0 {
 			r.State = RequestDone
 		}
-		if r.Body == nil {
-			r.Body = make([]byte, cl)
-		}
 		r.Body = append(r.Body, data...)
-		r.State = RequestDone
+		parsedBytes = len(data)
+		if len(r.Body) == cl {
+			r.State = RequestDone
+		} else if len(r.Body) > cl {
+			r.Body = make([]byte, 0)
+			return 0, fmt.Errorf("body has bigger size then content-length. Skipping body")
+		}
 	default:
-		return -1, fmt.Errorf("request with this status can't be parsed")
+		return 0, fmt.Errorf("request with this status can't be parsed")
 	}
 	return parsedBytes, err
 }
